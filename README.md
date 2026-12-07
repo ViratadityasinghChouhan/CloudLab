@@ -2,6 +2,8 @@
 
 A futuristic, gamified DevOps adventure platform with **6 Digital Worlds (42 Missions + 6 Boss Battles)**, **Break Something Mode**, **30-Second Challenge Mode**, **Daily Challenges**, **Leaderboard**, **Achievement Vault**, and **isolated Docker container practical labs**.
 
+**Live app:** [Open CloudLab on AWS](http://3.6.93.226:5050)
+
 ---
 
 ## MacBook Air M1 Setup (Avoid iCloud Desktop Stall)
@@ -32,4 +34,6 @@ docker build -t cloudlab-linux-lab:latest docker/linux-lab
 python3 app.py
 ```
 
-Open **http://127.0.0.1:5050** in your browser.
+Open the live AWS app: [http://3.6.93.226:5050](http://3.6.93.226:5050).
+
+For a local run, open http://127.0.0.1:5050.
