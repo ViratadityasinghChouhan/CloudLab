@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Global Leaderboard – CloudLab{% endblock %}
+{% block content %}
+<div style="margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;">
+  <div>
+    <span class="tag tag-blue">MULTIPLAYER RANKINGS</span>
+    <h1 class="font-display" style="margin:0.4rem 0 0;">Global Cloud Engineer Leaderboard</h1>
+  </div>
+  <a href="{{ url_for('pages.dashboard') }}" class="btn btn-outline">← Command Center</a>
+</div>
+
+<div class="holo-card">
+  <table class="cyber-table">
+    <thead>
+      <tr>
+        <th>Pos</th>
+        <th>Engineer</th>
+        <th>Rank</th>
+        <th>Level</th>
+        <th>XP</th>
+        <th>Missions</th>
+        <th>Streak</th>
+        <th>Bosses</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in entries %}
+      <tr class="{% if e.user_id == player.id %}me-row{% endif %}">
+        <td class="font-display">#{{ loop.index }}</td>
+        <td><strong>{{ e.username }}</strong> {% if e.user_id == player.id %}<span class="tag tag-blue">YOU</span>{% endif %}</td>
+        <td>{{ e.rank_title }}</td>
+        <td class="font-mono">{{ e.level }}</td>
+        <td class="font-mono" style="color:var(--electric-blue);">{{ e.xp }}</td>
+        <td class="font-mono">{{ e.completed_missions }}</td>
+        <td>🔥 {{ e.current_streak }}d</td>
+        <td class="font-mono">{{ e.boss_battles }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

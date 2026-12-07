@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Login – CloudLab Command Center{% endblock %}
+{% block content %}
+<div style="max-width:440px;margin:2.5rem auto;">
+  <div class="holo-card">
+    <span class="tag tag-orange">COMMAND CENTER ACCESS</span>
+    <h1 class="font-display" style="font-size:1.6rem;margin:0.65rem 0 0.35rem;">Engineer Login</h1>
+    <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1.25rem;">
+      Authenticate with your callsign or email to resume your DevOps missions.
+    </p>
+    <form id="login-form">
+      <div class="form-group">
+        <label class="form-label" for="login-id">Callsign or Email</label>
+        <input class="form-control" id="login-id" name="identifier" placeholder="CyberCadet01" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="login-pw">Access Key</label>
+        <input class="form-control" id="login-pw" type="password" name="password" placeholder="••••••" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Authenticate &amp; Enter</button>
+    </form>
+    <p style="margin-top:1rem;font-size:0.86rem;color:var(--text-muted);text-align:center;">
+      New recruit? <a href="{{ url_for('pages.register_page') }}">Enlist now</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const res = await window.CloudLab.postJSON("/api/auth/login", {
+      identifier: document.getElementById("login-id").value,
+      password: document.getElementById("login-pw").value,
+    });
+    window.location.href = res.redirect;
+  } catch (err) {
+    window.CloudLab.toast(err.message, "error");
+  }
+});
+</script>
+{% endblock %}

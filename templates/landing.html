@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}CloudLab – Save the Digital Universe with DevOps{% endblock %}
+{% block content %}
+<section class="holo-card" style="padding:2.5rem 2rem;margin-top:1rem;position:relative;overflow:hidden;">
+  <div style="display:flex;flex-wrap:wrap;gap:2rem;align-items:center;justify-content:space-between;">
+    <div style="flex:1 1 520px;">
+      <span class="tag tag-orange">SYSTEM ALERT // 6 DIGITAL WORLDS AT RISK</span>
+      <h1 class="font-display" style="font-size:clamp(2rem,4vw,3.1rem);margin:0.8rem 0 0.9rem;line-height:1.15;">
+        BECOME A <span style="color:var(--electric-blue);">CLOUD ENGINEER</span>.<br/>SAVE THE DIGITAL UNIVERSE.
+      </h1>
+      <p style="color:var(--text-muted);font-size:1.05rem;max-width:600px;margin-bottom:1.6rem;">
+        Linux servers are crashing, containers are failing, and deployment pipelines are offline.
+        Master real-world Linux, Docker, Cloud, Terraform, Ansible, and CI/CD inside isolated sandbox labs,
+        arcade mini-games, and boss battles.
+      </p>
+      <div style="display:flex;gap:0.85rem;flex-wrap:wrap;">
+        {% if player %}
+          <a href="{{ url_for('pages.dashboard') }}" class="btn btn-primary">Enter Command Center</a>
+          <a href="{{ url_for('pages.worlds_page') }}" class="btn btn-orange">Open World Map</a>
+        {% else %}
+          <a href="{{ url_for('pages.register_page') }}" class="btn btn-primary">Start Mission 01 Now</a>
+          <a href="{{ url_for('pages.login_page') }}" class="btn btn-outline">Resume Mission (Login)</a>
+        {% endif %}
+      </div>
+    </div>
+    <div style="flex:1 1 320px;" class="holo-card orange-glow">
+      <div class="font-mono" style="font-size:0.82rem;color:#7ae9ff;">
+        <div style="color:var(--electric-orange);font-weight:700;margin-bottom:0.5rem;">// MISSION_CYCLE.PROTOCOL</div>
+        <div>01. STORY &amp; EMERGENCY BRIEFING</div>
+        <div>02. PHASER.JS MINI-GAME (+20 XP)</div>
+        <div>03. ENGLISH / HINGLISH LEARNING ROOM (+30 XP)</div>
+        <div>04. ISOLATED DOCKER LINUX LAB (+50 XP)</div>
+        <div>05. SECURITY CLEARANCE QUIZ (+30 XP)</div>
+        <div style="color:#6ee7b7;margin-top:0.5rem;">&gt; VERIFIED COMPLETION UNLOCKS NEXT SECTOR</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="margin-top:2rem;">
+  <h2 class="font-display" style="font-size:1.25rem;margin-bottom:1rem;">SIX SECTOR WORLDS IN THE UNIVERSE</h2>
+  <div class="grid-3">
+    <div class="holo-card interactive">
+      <span class="tag tag-green">WORLD 1 · BEGINNER</span>
+      <h3 class="font-display" style="margin:0.7rem 0 0.35rem;">1. Linux City</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;">Rescue servers using CLI commands, permissions, users, services, and networking inside isolated containers.</p>
+    </div>
+    <div class="holo-card interactive">
+      <span class="tag tag-orange">WORLD 2 · BEGINNER–INT</span>
+      <h3 class="font-display" style="margin:0.7rem 0 0.35rem;">2. Docker Factory</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;">Repair crashing containers, Dockerfiles, volumes, networks, and Compose stacks.</p>
+    </div>
+    <div class="holo-card interactive">
+      <span class="tag tag-blue">WORLD 3 · INTERMEDIATE</span>
+      <h3 class="font-display" style="margin:0.7rem 0 0.35rem;">3. Cloud Kingdom</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;">Restore compute nodes, least-privilege IAM, object storage, VPCs, databases, and Load Balancers.</p>
+    </div>
+    <div class="holo-card interactive">
+      <span class="tag tag-blue">WORLD 4 · INT–ADVANCED</span>
+      <h3 class="font-display" style="margin:0.7rem 0 0.35rem;">4. Terraform Builder</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;">Rebuild destroyed cloud cities from scratch with declarative Infrastructure as Code.</p>
+    </div>
+    <div class="holo-card interactive">
+      <span class="tag tag-orange">WORLD 5 · INT–ADVANCED</span>
+      <h3 class="font-display" style="margin:0.7rem 0 0.35rem;">5. Ansible Kingdom</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;">Automate hundreds of fleet servers with YAML playbooks, roles, and handlers.</p>
+    </div>
+    <div class="holo-card interactive">
+      <span class="tag tag-orange">WORLD 6 · ADVANCED</span>
+      <h3 class="font-display" style="margin:0.7rem 0 0.35rem;">6. CI/CD Arena</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;">Repair automated Git workflows, tests, Docker builds, and zero-downtime releases.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

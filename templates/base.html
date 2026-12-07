@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}CloudLab – The DevOps Mission Universe{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/cloudlab.css') }}" />
+</head>
+<body>
+  <header class="hud-nav">
+    <a class="brand-logo" href="{{ url_for('pages.dashboard') if player else url_for('pages.landing') }}">
+      <span class="brand-orb">CL</span>
+      <span>CLOUDLAB</span>
+    </a>
+
+    {% if player %}
+    <nav class="hud-links">
+      <a class="hud-link {% if request.path == '/dashboard' %}active{% endif %}" href="{{ url_for('pages.dashboard') }}">Command Center</a>
+      <a class="hud-link {% if request.path == '/worlds' %}active{% endif %}" href="{{ url_for('pages.worlds_page') }}">World Map</a>
+      <a class="hud-link {% if request.path == '/break-mode' %}active{% endif %}" href="{{ url_for('pages.break_mode_page') }}">Break Lab</a>
+      <a class="hud-link {% if request.path == '/challenge-mode' %}active{% endif %}" href="{{ url_for('pages.challenge_mode_page') }}">Challenge Mode</a>
+      <a class="hud-link {% if request.path == '/challenges' %}active{% endif %}" href="{{ url_for('pages.challenges_page') }}">Daily Ops</a>
+      <a class="hud-link {% if request.path == '/achievements' %}active{% endif %}" href="{{ url_for('pages.achievements_page') }}">Badges</a>
+      <a class="hud-link {% if request.path == '/leaderboard' %}active{% endif %}" href="{{ url_for('pages.leaderboard_page') }}">Leaderboard</a>
+      <a class="hud-link {% if request.path == '/profile' %}active{% endif %}" href="{{ url_for('pages.profile_page') }}">Profile</a>
+    </nav>
+
+    <div class="hud-stats">
+      <span class="stat-pill blue" id="hud-level">LVL {{ player.level }} · {{ player.rank_title }}</span>
+      <span class="stat-pill blue" id="hud-xp">{{ player.xp }} XP</span>
+      <span class="stat-pill orange" id="hud-coins">◈ {{ player.coins }}</span>
+      <span class="stat-pill" title="Daily Streak">🔥 {{ player.current_streak }}d</span>
+      <button type="button" class="btn btn-outline" id="btn-sound-toggle" onclick="window.CloudSound.toggleMute()" style="padding:0.32rem 0.55rem;font-size:0.8rem;" title="Toggle Audio FX">🔊</button>
+      <a class="btn btn-outline" style="padding:0.35rem 0.7rem;font-size:0.8rem;" href="{{ url_for('pages.logout_page') }}">Logout</a>
+    </div>
+    {% else %}
+    <div class="hud-links">
+      <a class="btn btn-outline" href="{{ url_for('pages.login_page') }}">Engineer Login</a>
+      <a class="btn btn-primary" href="{{ url_for('pages.register_page') }}">Enlist Free</a>
+    </div>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="toast-container"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+  <script src="{{ url_for('static', filename='js/sound.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

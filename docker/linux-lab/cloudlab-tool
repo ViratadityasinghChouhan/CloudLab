@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""CloudLab safe educational validator CLI inside isolated lab containers."""
+import json
+import os
+import re
+import sys
+import yaml
+
+VALID_DOCKERFILE_INSTR = {
+    "FROM", "RUN", "CMD", "LABEL", "EXPOSE", "ENV", "ADD", "COPY",
+    "ENTRYPOINT", "VOLUME", "USER", "WORKDIR", "ARG", "STOPSIGNAL", "HEALTHCHECK", "SHELL",
+}
+
+
+def fail(msg):
+    print(f"ERROR: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def cmd_docker_lint(path):
+    if not os.path.isfile(path):
+        fail(f"File not found: {path}")
+    lines = [l.strip() for l in open(path, encoding="utf-8") if l.strip() and not l.strip().startswith("#")]
+    if not lines:
+        fail("Dockerfile is empty.")
+    instrs = []
+    for l in lines:
+        kw = l.split()[0].upper()
+        if kw not in VALID_DOCKERFILE_INSTR:
+            fail(f"Unknown Dockerfile instruction '{kw}'.")
+        instrs.append(kw)
+    if instrs[0] not in ("FROM", "ARG") or "FROM" not in instrs:
+        fail("Dockerfile must start with FROM <base_image>.")
+    for req in ("WORKDIR", "COPY", "CMD"):
+        if req not in instrs:
+            fail(f"Missing recommended instruction: {req}")
+    print("DOCKERFILE_VALID: All layers verified.")
+
+
+def cmd_compose_check(path):
+    if not os.path.isfile(path):
+        fail(f"File not found: {path}")
+    try:
+        data = yaml.safe_load(open(path, encoding="utf-8"))
+    except Exception as e:
+        fail(f"YAML parse error: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("services"), dict) or not data["services"]:
+        fail("docker-compose.yml must define a non-empty 'services:' mapping.")
+    for name, svc in data["services"].items():
+        if not isinstance(svc, dict) or ("image" not in svc and "build" not in svc):
+            fail(f"Service '{name}' must specify 'image' or 'build'.")
+    print(f"COMPOSE_VALID: {len(data['services'])} service(s) verified.")
+
+
+def cmd_cloud_check(path):
+    if not os.path.isfile(path):
+        fail(f"File not found: {path}")
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception as e:
+        fail(f"Invalid JSON: {e}")
+    kind = data.get("kind")
+    if kind == "compute":
+        if data.get("instance_type") not in ("t4g.micro", "t3.micro", "t4g.small"):
+            fail("Use a cost-efficient instance_type such as 't4g.micro'.")
+        for req in ("image_id", "security_group"):
+            if not data.get(req):
+                fail(f"Missing required field '{req}'.")
+    elif kind == "bucket":
+        if not data.get("bucket_name"):
+            fail("Missing 'bucket_name'.")
+        if data.get("public_access_block") is not True:
+            fail("'public_access_block' must be true.")
+        if data.get("versioning") is not True:
+            fail("'versioning' must be true.")
+    elif kind == "iam_policy":
+        if data.get("Action") == "*" or data.get("Resource") == "*":
+            fail("Wildcard '*' in Action or Resource violates Least Privilege.")
+        if not data.get("Action") or not data.get("Resource"):
+            fail("Missing 'Action' or 'Resource'.")
+    elif kind == "vpc":
+        pub, priv = data.get("public_subnet"), data.get("private_subnet")
+        if not data.get("cidr") or not pub or not priv:
+            fail("Missing cidr, public_subnet, or private_subnet.")
+        if pub == priv:
+            fail("public_subnet and private_subnet CIDRs overlap.")
+        if data.get("internet_gateway") is not True:
+            fail("'internet_gateway' must be true for public routing.")
+    elif kind == "rds":
+        if data.get("allowed_cidr") == "0.0.0.0/0":
+            fail("Database port must NOT be open to 0.0.0.0/0.")
+        if int(data.get("backup_retention_days", 0)) < 7:
+            fail("'backup_retention_days' must be at least 7.")
+    elif kind == "lb_monitor":
+        if data.get("protocol") != "HTTPS" or not data.get("health_check") or not data.get("alarm_metric"):
+            fail("lb_monitor requires protocol='HTTPS', health_check, and alarm_metric.")
+    else:
+        fail("Missing or unknown 'kind' field (compute, bucket, iam_policy, vpc, rds, lb_monitor).")
+    print(f"CLOUD_SPEC_VALID ({kind})")
+
+
+def _parse_tf_dir(tf_dir):
+    if not os.path.isdir(tf_dir):
+        fail(f"Directory not found: {tf_dir}")
+    tf_files = sorted(f for f in os.listdir(tf_dir) if f.endswith(".tf"))
+    if not tf_files:
+        fail("No .tf files found.")
+    text = "\n".join(open(os.path.join(tf_dir, f), encoding="utf-8").read() for f in tf_files)
+    if text.count("{") != text.count("}"):
+        fail("Unbalanced curly braces '{' and '}' in HCL.")
+    if re.search(r'\bresorce\b', text):
+        fail("Invalid keyword 'resorce' — did you mean 'resource'?")
+    if not re.search(r'\bprovider\s+"[^"]+"\s*\{', text):
+        fail("Missing 'provider \"...\" { ... }' block.")
+    resources = re.findall(r'\bresource\s+"([^"]+)"\s+"([^"]+)"\s*\{', text)
+    return resources
+
+
+def cmd_tf_plan(tf_dir):
+    resources = _parse_tf_dir(tf_dir)
+    print(f"TF_PLAN_VALID: {len(resources)} resource(s) planned.")
+    for rtype, rname in resources:
+        print(f"  + {rtype}.{rname}")
+
+
+def cmd_tf_apply(tf_dir):
+    resources = _parse_tf_dir(tf_dir)
+    state = {
+        "version": 4,
+        "resources": [{"type": rt, "name": rn, "address": f"{rt}.{rn}", "status": "created"} for rt, rn in resources],
+    }
+    state_path = os.path.join(tf_dir, "terraform.tfstate")
+    with open(state_path, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2)
+    print(f"TF_APPLY_COMPLETE: {len(resources)} resource(s) written to terraform.tfstate.")
+
+
+def cmd_tf_destroy(tf_dir):
+    state_path = os.path.join(tf_dir, "terraform.tfstate")
+    with open(state_path, "w", encoding="utf-8") as f:
+        json.dump({"version": 4, "resources": []}, f, indent=2)
+    print("TF_DESTROY_COMPLETE: All tracked resources removed from state.")
+
+
+def cmd_ansible_run(inv_path, play_path):
+    if not os.path.isfile(inv_path):
+        fail(f"Inventory not found: {inv_path}")
+    if not os.path.isfile(play_path):
+        fail(f"Playbook not found: {play_path}")
+    inv_txt = open(inv_path, encoding="utf-8").read()
+    if "[" not in inv_txt:
+        fail("Inventory must contain at least one [group].")
+    try:
+        plays = yaml.safe_load(open(play_path, encoding="utf-8"))
+    except Exception as e:
+        fail(f"Playbook YAML error: {e}")
+    if not isinstance(plays, list) or not plays:
+        fail("Playbook must be a YAML list of plays (starting with '- hosts: ...').")
+    for p in plays:
+        if not isinstance(p, dict) or "hosts" not in p or not p.get("tasks"):
+            fail("Each play must define 'hosts:' and non-empty 'tasks:'.")
+    print(f"ANSIBLE_RUN_OK: Executed {len(plays)} play(s) cleanly.")
+
+
+def cmd_ci_check(path):
+    if not os.path.isfile(path):
+        fail(f"Workflow file not found: {path}")
+    try:
+        wf = yaml.safe_load(open(path, encoding="utf-8"))
+    except Exception as e:
+        fail(f"Workflow YAML error: {e}")
+    if not isinstance(wf, dict):
+        fail("Workflow must be a YAML mapping.")
+    if "on" not in wf and True not in wf:
+        fail("Workflow missing 'on:' trigger.")
+    jobs = wf.get("jobs")
+    if not isinstance(jobs, dict) or not jobs:
+        fail("Workflow must define non-empty 'jobs:'.")
+    for jname, jbody in jobs.items():
+        if not isinstance(jbody, dict):
+            fail(f"Job '{jname}' must be a mapping.")
+        if "run_on" in jbody:
+            fail(f"Job '{jname}' uses invalid key 'run_on' — use 'runs-on'.")
+        if "runs-on" not in jbody or not jbody.get("steps"):
+            fail(f"Job '{jname}' requires 'runs-on:' and 'steps:'.")
+    print(f"CI_WORKFLOW_VALID: {len(jobs)} job(s) verified.")
+
+
+def main():
+    if len(sys.argv) < 3:
+        fail("Usage: cloudlab-tool <subcommand> <args...>")
+    sub = sys.argv[1]
+    if sub == "docker-lint":
+        cmd_docker_lint(sys.argv[2])
+    elif sub == "compose-check":
+        cmd_compose_check(sys.argv[2])
+    elif sub == "cloud-check":
+        cmd_cloud_check(sys.argv[2])
+    elif sub == "tf-plan":
+        cmd_tf_plan(sys.argv[2])
+    elif sub == "tf-apply":
+        cmd_tf_apply(sys.argv[2])
+    elif sub == "tf-destroy":
+        cmd_tf_destroy(sys.argv[2])
+    elif sub == "ansible-run" and len(sys.argv) >= 4:
+        cmd_ansible_run(sys.argv[2], sys.argv[3])
+    elif sub == "ci-check":
+        cmd_ci_check(sys.argv[2])
+    else:
+        fail(f"Unknown subcommand or missing args: {sub}")
+
+
+if __name__ == "__main__":
+    main()

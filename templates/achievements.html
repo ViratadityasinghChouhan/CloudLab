@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Achievements – CloudLab{% endblock %}
+{% block content %}
+<div style="margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;">
+  <div>
+    <span class="tag tag-orange">COMMENDATIONS &amp; BADGES</span>
+    <h1 class="font-display" style="margin:0.4rem 0 0;">Achievement Vault</h1>
+  </div>
+  <a href="{{ url_for('pages.dashboard') }}" class="btn btn-outline">← Command Center</a>
+</div>
+
+<div class="grid-3">
+  {% for a in achievements %}
+  <div class="holo-card {% if not a.unlocked %}locked{% endif %}" style="border-top:3px solid {{ a.badge_color }};">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="tag {% if a.unlocked %}tag-green{% else %}tag-locked{% endif %}">
+        {% if a.unlocked %}UNLOCKED{% else %}LOCKED{% endif %}
+      </span>
+      <span class="font-mono" style="font-size:0.8rem;color:var(--electric-orange);">+{{ a.xp_bonus }} XP · +{{ a.coin_bonus }} ◈</span>
+    </div>
+    <h3 class="font-display" style="margin:0.65rem 0 0.3rem;">🏅 {{ a.name }}</h3>
+    <p style="color:var(--text-muted);font-size:0.88rem;margin:0;">{{ a.description }}</p>
+    {% if a.earned_at %}
+    <div style="margin-top:0.7rem;font-size:0.78rem;color:#6ee7b7;">Earned {{ a.earned_at[:10] }}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

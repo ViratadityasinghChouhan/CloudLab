@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Daily Challenges – CloudLab{% endblock %}
+{% block content %}
+<div style="margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;">
+  <div>
+    <span class="tag tag-orange">DAILY OPS</span>
+    <h1 class="font-display" style="margin:0.4rem 0 0;">Daily DevOps Challenges</h1>
+  </div>
+  <a href="{{ url_for('pages.dashboard') }}" class="btn btn-outline">← Command Center</a>
+</div>
+
+<div class="grid-3">
+  {% for c in challenges %}
+  <div class="holo-card" id="challenge-card-{{ c.id }}">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+      <span class="tag {% if c.completed_today %}tag-green{% else %}tag-orange{% endif %}" id="ch-status-{{ c.id }}">
+        {% if c.completed_today %}COMPLETED TODAY{% else %}ACTIVE{% endif %}
+      </span>
+      <span class="font-mono" style="font-size:0.82rem;color:var(--electric-blue);">+{{ c.xp_reward }} XP · +{{ c.coin_reward }} ◈</span>
+    </div>
+    <h3 class="font-display" style="margin:0.4rem 0;">{{ c.title }}</h3>
+    <p style="color:var(--text-muted);font-size:0.88rem;">{{ c.description }}</p>
+    <div class="form-group">
+      <input class="form-control font-mono" id="ch-input-{{ c.id }}" placeholder="Type command or flag..." {% if c.completed_today %}disabled value="CLEARED"{% endif %} />
+    </div>
+    <button class="btn btn-primary" style="width:100%;" onclick="submitChallenge({{ c.id }})" id="ch-btn-{{ c.id }}" {% if c.completed_today %}disabled{% endif %}>
+      {% if c.completed_today %}Reward Claimed{% else %}Submit Answer{% endif %}
+    </button>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function submitChallenge(id) {
+  const input = document.getElementById(`ch-input-${id}`);
+  try {
+    const res = await window.CloudLab.postJSON("/api/challenges/submit", {
+      challenge_id: id,
+      answer: input.value,
+    });
+    window.CloudLab.updateHud(res.player);
+    window.CloudLab.toast("Daily Challenge cleared! XP & Coins awarded.", "success");
+    document.getElementById(`ch-status-${id}`).textContent = "COMPLETED TODAY";
+    document.getElementById(`ch-status-${id}`).className = "tag tag-green";
+    input.disabled = true;
+    document.getElementById(`ch-btn-${id}`).disabled = true;
+    document.getElementById(`ch-btn-${id}`).textContent = "Reward Claimed";
+  } catch (err) {
+    window.CloudLab.toast(err.message, "error");
+  }
+}
+</script>
+{% endblock %}

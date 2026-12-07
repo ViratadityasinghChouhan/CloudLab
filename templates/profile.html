@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Engineer Profile – CloudLab{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <div class="holo-card">
+    <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem;">
+      <div class="avatar-badge" style="width:68px;height:68px;font-size:1.5rem;">{{ player.username[:2]|upper }}</div>
+      <div>
+        <h1 class="font-display" style="margin:0;font-size:1.5rem;">{{ player.username }}</h1>
+        <div style="color:var(--electric-blue);font-weight:600;">{{ player.rank_title }} (Level {{ player.level }})</div>
+        <div style="color:var(--text-muted);font-size:0.85rem;">Avatar: {{ player.avatar }} · Joined {{ player.created_at[:10] }}</div>
+      </div>
+    </div>
+    <div style="margin-bottom:1rem;">
+      <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:0.35rem;">
+        <span>Level {{ player.level }} Progress</span>
+        <span>{{ player.xp_in_level }} / {{ player.xp_needed }} XP</span>
+      </div>
+      <div class="xp-bar-track"><div class="xp-bar-fill" style="width:{{ player.xp_percent }}%;"></div></div>
+    </div>
+    <div class="grid-2" style="gap:0.75rem;">
+      <div class="holo-card" style="padding:0.9rem;">
+        <div style="font-size:0.76rem;color:var(--text-muted);">TOTAL XP</div>
+        <div class="font-display" style="font-size:1.4rem;color:var(--electric-blue);">{{ player.xp }}</div>
+      </div>
+      <div class="holo-card" style="padding:0.9rem;">
+        <div style="font-size:0.76rem;color:var(--text-muted);">COINS</div>
+        <div class="font-display" style="font-size:1.4rem;color:var(--electric-orange);">◈ {{ player.coins }}</div>
+      </div>
+      <div class="holo-card" style="padding:0.9rem;">
+        <div style="font-size:0.76rem;color:var(--text-muted);">MISSIONS CLEARED</div>
+        <div class="font-display" style="font-size:1.4rem;">{{ player.completed_missions_count }}</div>
+      </div>
+      <div class="holo-card" style="padding:0.9rem;">
+        <div style="font-size:0.76rem;color:var(--text-muted);">STREAK (BEST)</div>
+        <div class="font-display" style="font-size:1.4rem;">🔥 {{ player.current_streak }}d ({{ player.longest_streak }}d)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="holo-card">
+    <h2 class="font-display" style="margin-top:0;font-size:1.15rem;">RECENT REWARD LOG</h2>
+    {% if rewards %}
+    <table class="cyber-table">
+      <thead><tr><th>Action</th><th>XP</th><th>Coins</th><th>Date</th></tr></thead>
+      <tbody>
+        {% for r in rewards %}
+        <tr>
+          <td>{{ r.note or r.source }}</td>
+          <td class="font-mono" style="color:var(--electric-blue);">+{{ r.xp_amount }}</td>
+          <td class="font-mono" style="color:var(--electric-orange);">+{{ r.coin_amount }}</td>
+          <td style="color:var(--text-muted);font-size:0.8rem;">{{ r.created_at[:10] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--text-muted);">Complete mini-games, lessons, labs, and quizzes to earn rewards!</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Challenge Mode – CloudLab{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+  <div>
+    <span class="tag tag-orange">RAPID INCIDENT RESPONSE</span>
+    <h1 class="font-display" style="margin:0.4rem 0 0;font-size:1.7rem;">30-Second Challenge Mode</h1>
+  </div>
+  <a href="{{ url_for('pages.dashboard') }}" class="btn btn-outline">← Command Center</a>
+</div>
+
+<div class="holo-card" style="max-width:760px;margin:0 auto;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+    <span class="tag tag-blue" id="tc-category">READY</span>
+    <div class="font-display" id="tc-timer" style="font-size:1.4rem;color:var(--electric-orange);">30.0s</div>
+  </div>
+
+  <div class="xp-bar-track" style="margin-bottom:1.25rem;">
+    <div class="xp-bar-fill" id="tc-bar" style="width:100%;"></div>
+  </div>
+
+  <div id="tc-idle">
+    <h2 class="font-display" style="margin-top:0;">Random Technical Incident Drill</h2>
+    <p style="color:var(--text-muted);">
+      Draw a randomized Linux, Docker, Terraform, or CI/CD emergency and resolve it before the 30-second SLA timer hits zero!
+    </p>
+    <button class="btn btn-orange" onclick="startRandomChallenge()">⚡ Draw Random Incident</button>
+  </div>
+
+  <div id="tc-active" style="display:none;">
+    <h2 class="font-display" id="tc-title" style="margin-top:0;"></h2>
+    <p id="tc-prompt" style="font-size:1.05rem;margin-bottom:1rem;"></p>
+    <div id="tc-options" style="display:flex;flex-direction:column;gap:0.6rem;"></div>
+    <div id="tc-result" style="margin-top:1rem;display:none;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const POOL = {{ challenges | tojson }};
+let current = null;
+let startTs = 0;
+let timerHandle = null;
+let locked = false;
+
+function startRandomChallenge() {
+  if (!POOL.length) return;
+  clearInterval(timerHandle);
+  locked = false;
+  current = POOL[Math.floor(Math.random() * POOL.length)];
+  startTs = performance.now();
+
+  document.getElementById("tc-idle").style.display = "none";
+  document.getElementById("tc-active").style.display = "block";
+  document.getElementById("tc-result").style.display = "none";
+  document.getElementById("tc-category").textContent = `${current.category} · +${current.xp_reward} XP`;
+  document.getElementById("tc-title").textContent = current.title;
+  document.getElementById("tc-prompt").textContent = current.prompt;
+
+  const optsEl = document.getElementById("tc-options");
+  optsEl.innerHTML = "";
+  current.options.forEach((opt, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "btn btn-outline font-mono";
+    btn.style.justifyContent = "flex-start";
+    btn.textContent = `${idx + 1}. ${opt}`;
+    btn.onclick = () => submitChoice(idx);
+    optsEl.appendChild(btn);
+  });
+
+  timerHandle = setInterval(() => {
+    const elapsed = (performance.now() - startTs) / 1000;
+    const left = Math.max(0, current.time_limit_sec - elapsed);
+    document.getElementById("tc-timer").textContent = `${left.toFixed(1)}s`;
+    document.getElementById("tc-bar").style.width = `${(left / current.time_limit_sec) * 100}%`;
+    if (left <= 0 && !locked) {
+      submitChoice(null);
+    }
+  }, 100);
+}
+
+async function submitChoice(idx) {
+  if (locked) return;
+  locked = true;
+  clearInterval(timerHandle);
+  const elapsed = (performance.now() - startTs) / 1000;
+
+  try {
+    const res = await window.CloudLab.postJSON("/api/timed-challenge/submit", {
+      challenge_id: current.id,
+      selected_index: idx,
+      elapsed_sec: elapsed,
+    });
+    window.CloudLab.updateHud(res.player);
+    const out = document.getElementById("tc-result");
+    out.style.display = "block";
+    if (res.passed) {
+      if (window.CloudSound) window.CloudSound.success();
+      out.innerHTML = `<div class="holo-card" style="border-color:var(--emerald);">
+        <strong style="color:#6ee7b7;">INCIDENT RESOLVED IN ${elapsed.toFixed(1)}s! (+${current.xp_reward} XP, +${current.coin_reward} ◈)</strong>
+        <p style="margin:0.4rem 0 0.8rem;color:var(--text-muted);">${res.explanation}</p>
+        <button class="btn btn-primary" onclick="startRandomChallenge()">Next Random Incident →</button>
+      </div>`;
+      window.CloudLab.showAchievementToasts(res.unlocked_achievements);
+    } else {
+      if (window.CloudSound) window.CloudSound.error();
+      out.innerHTML = `<div class="holo-card" style="border-color:var(--danger);">
+        <strong style="color:#fca5a5;">${res.timed_out ? "SLA BREACHED (TIME UP)" : "INCORRECT FIX"}</strong>
+        <p style="margin:0.4rem 0 0.8rem;color:var(--text-muted);">${res.explanation}</p>
+        <button class="btn btn-orange" onclick="startRandomChallenge()">Retry Another Incident →</button>
+      </div>`;
+    }
+  } catch (err) {
+    window.CloudLab.toast(err.message, "error");
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Cloud Command Center – CloudLab{% endblock %}
+{% block content %}
+<!-- Hero Engineer Telemetry & Continue Mission -->
+<section class="holo-card" style="margin-bottom:1.5rem;">
+  <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:center;justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:1rem;">
+      <div class="avatar-badge">{{ player.username[:2]|upper }}</div>
+      <div>
+        <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+          <h1 class="font-display" style="margin:0;font-size:1.45rem;">{{ player.username }}</h1>
+          <span class="tag tag-blue">LVL {{ player.level }} · {{ player.rank_title }}</span>
+        </div>
+        <div style="color:var(--text-muted);font-size:0.86rem;margin:0.35rem 0;">
+          XP Progress to Level {{ player.level + 1 }}: <strong>{{ player.xp_in_level }} / {{ player.xp_needed }} XP</strong>
+        </div>
+        <div class="xp-bar-track" style="max-width:340px;">
+          <div class="xp-bar-fill" style="width:{{ player.xp_percent }}%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
+      {% if continue_mission %}
+      <a href="{{ url_for('pages.mission_page', mission_id=continue_mission.id) }}" class="btn btn-orange">
+        ▶ Continue: M0{{ continue_mission.mission_number }} {{ continue_mission.title }}
+      </a>
+      {% endif %}
+      <a href="{{ url_for('pages.break_mode_page') }}" class="btn btn-outline">🔧 Break Lab</a>
+      <a href="{{ url_for('pages.challenge_mode_page') }}" class="btn btn-outline">⏱ Challenge Mode</a>
+      <a href="{{ url_for('pages.worlds_page') }}" class="btn btn-outline">World Map</a>
+    </div>
+  </div>
+</section>
+
+<!-- Quick Stats Row -->
+<section class="grid-4" style="margin-bottom:1.5rem;">
+  <div class="holo-card">
+    <div style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;">Total XP</div>
+    <div class="font-display" style="font-size:1.7rem;color:var(--electric-blue);">{{ player.xp }}</div>
+  </div>
+  <div class="holo-card">
+    <div style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;">Cloud Coins</div>
+    <div class="font-display" style="font-size:1.7rem;color:var(--electric-orange);">◈ {{ player.coins }}</div>
+  </div>
+  <div class="holo-card">
+    <div style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;">Missions Completed</div>
+    <div class="font-display" style="font-size:1.7rem;color:#6ee7b7;">{{ player.completed_missions_count }} / {{ player.total_missions }}</div>
+  </div>
+  <div class="holo-card">
+    <div style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;">Daily Streak &amp; Badges</div>
+    <div class="font-display" style="font-size:1.7rem;">🔥 {{ player.current_streak }}d · 🏅 {{ player.badges_count }}</div>
+  </div>
+</section>
+
+<!-- World Selection Map -->
+<section style="margin-bottom:1.75rem;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+    <h2 class="font-display" style="font-size:1.2rem;margin:0;">WORLD SELECTION MAP</h2>
+    <a href="{{ url_for('pages.worlds_page') }}" style="font-size:0.88rem;">Inspect All Sectors →</a>
+  </div>
+  <div class="grid-3">
+    {% for w in worlds %}
+    <div class="holo-card {% if w.is_unlocked and w.is_implemented %}interactive{% else %}locked{% endif %}" style="border-top:3px solid {{ w.theme_color }};">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+        <span class="tag {% if w.is_unlocked and w.is_implemented %}tag-green{% else %}tag-locked{% endif %}">
+          {% if w.is_unlocked and w.is_implemented %}SECTOR ACTIVE{% elif w.is_unlocked %}COMING NEXT PHASE{% else %}LOCKED ({{ w.required_missions_to_unlock }} MISSIONS){% endif %}
+        </span>
+        <span style="font-size:0.78rem;color:var(--text-muted);">{{ w.difficulty }}</span>
+      </div>
+      <h3 class="font-display" style="margin:0.3rem 0;">{{ w.order_index }}. {{ w.name }}</h3>
+      <p style="color:var(--text-muted);font-size:0.86rem;min-height:44px;">{{ w.subtitle }}</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.75rem;">
+        <span class="font-mono" style="font-size:0.82rem;">{{ w.completed_count }}/{{ w.total_count }} Missions</span>
+        {% if w.is_unlocked and w.is_implemented %}
+          <a href="{{ url_for('pages.worlds_page') }}#world-{{ w.slug }}" class="btn btn-primary" style="padding:0.45rem 0.9rem;font-size:0.82rem;">Deploy</a>
+        {% else %}
+          <button class="btn btn-outline" disabled style="padding:0.45rem 0.9rem;font-size:0.82rem;">Sealed</button>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Bottom Split: Daily Challenges + Top Leaderboard + Recent Badges -->
+<section class="grid-2">
+  <div class="holo-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+      <h3 class="font-display" style="margin:0;font-size:1.05rem;">DAILY CHALLENGES</h3>
+      <a href="{{ url_for('pages.challenges_page') }}" style="font-size:0.84rem;">Open Ops →</a>
+    </div>
+    {% for ch in challenges %}
+    <div style="padding:0.65rem 0;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+      <div>
+        <div style="font-weight:600;font-size:0.9rem;">{{ ch.title }}</div>
+        <div style="color:var(--text-muted);font-size:0.8rem;">+{{ ch.xp_reward }} XP · +{{ ch.coin_reward }} Coins</div>
+      </div>
+      {% if ch.completed_today %}
+        <span class="tag tag-green">CLEARED</span>
+      {% else %}
+        <a href="{{ url_for('pages.challenges_page') }}" class="btn btn-outline" style="padding:0.35rem 0.7rem;font-size:0.78rem;">Solve</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="holo-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+      <h3 class="font-display" style="margin:0;font-size:1.05rem;">GLOBAL LEADERBOARD (TOP 5)</h3>
+      <a href="{{ url_for('pages.leaderboard_page') }}" style="font-size:0.84rem;">Full Rankings →</a>
+    </div>
+    <table class="cyber-table">
+      <thead>
+        <tr><th>#</th><th>Engineer</th><th>Rank</th><th>XP</th></tr>
+      </thead>
+      <tbody>
+        {% for row in leaderboard %}
+        <tr class="{% if row.user_id == player.id %}me-row{% endif %}">
+          <td>{{ loop.index }}</td>
+          <td><strong>{{ row.username }}</strong></td>
+          <td style="color:var(--text-muted);font-size:0.82rem;">{{ row.rank_title }}</td>
+          <td class="font-mono" style="color:var(--electric-blue);">{{ row.xp }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

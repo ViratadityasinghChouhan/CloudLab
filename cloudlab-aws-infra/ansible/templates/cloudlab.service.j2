@@ -1,0 +1,18 @@
+[Unit]
+Description=CloudLab - The DevOps Mission Universe
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=docker
+WorkingDirectory=/opt/cloudlab
+Environment=PORT={{ cloudlab_port | default(5050) }}
+Environment=CLOUDLAB_SECRET_KEY={{ cloudlab_secret_key }}
+ExecStart=/opt/cloudlab/.venv/bin/gunicorn --workers 2 --bind 0.0.0.0:{{ cloudlab_port | default(5050) }} app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

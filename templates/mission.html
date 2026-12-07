@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+{% block title %}M0{{ mission.mission_number }}: {{ mission.title }} – CloudLab{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">
+  <div>
+    <span class="tag tag-orange">{{ mission.world_name }} · MISSION 0{{ mission.mission_number }}</span>
+    <h1 class="font-display" style="margin:0.35rem 0 0;font-size:1.65rem;">{{ mission.title }}</h1>
+  </div>
+  <a href="{{ url_for('pages.worlds_page') }}" class="btn btn-outline">← World Map</a>
+</div>
+
+<!-- 7-Stage Learning Cycle Stepper -->
+<div class="mission-stepper" id="mission-stepper">
+  <button class="step-pill" data-stage="story"><span>1. Story</span><span>📖</span></button>
+  <button class="step-pill" data-stage="briefing"><span>2. Briefing</span><span>🎯</span></button>
+  <button class="step-pill {% if progress.minigame_done %}done{% endif %}" id="pill-minigame" data-stage="minigame">
+    <span>3. Mini-Game</span><span id="mark-minigame">{% if progress.minigame_done %}✓{% else %}20 XP{% endif %}</span>
+  </button>
+  <button class="step-pill {% if progress.lesson_done %}done{% endif %}" id="pill-lesson" data-stage="lesson">
+    <span>4. Learning</span><span id="mark-lesson">{% if progress.lesson_done %}✓{% else %}30 XP{% endif %}</span>
+  </button>
+  <button class="step-pill {% if progress.lab_done %}done{% endif %}" id="pill-lab" data-stage="lab">
+    <span>5. Practical Lab</span><span id="mark-lab">{% if progress.lab_done %}✓{% else %}50 XP{% endif %}</span>
+  </button>
+  <button class="step-pill {% if progress.quiz_done %}done{% endif %}" id="pill-quiz" data-stage="quiz">
+    <span>6. Quiz</span><span id="mark-quiz">{% if progress.quiz_done %}✓{% else %}30 XP{% endif %}</span>
+  </button>
+  <button class="step-pill {% if progress.status == 'completed' %}done{% endif %}" id="pill-complete" data-stage="complete">
+    <span>7. Complete</span><span id="mark-complete">{% if progress.status == 'completed' %}🏆{% else %}🔒{% endif %}</span>
+  </button>
+</div>
+
+<!-- STAGE 1: STORY -->
+<section class="stage-panel holo-card orange-glow" id="stage-story">
+  <span class="tag tag-orange">INCOMING DISTRESS TRANSMISSION</span>
+  <h2 class="font-display" style="margin-top:0.65rem;">Emergency in Linux City</h2>
+  <p style="font-size:1.05rem;line-height:1.7;max-width:820px;">{{ mission.story }}</p>
+  <div class="holo-card" style="background:rgba(4,8,20,0.85);margin:1.25rem 0;">
+    <div class="font-mono" style="font-size:0.85rem;color:#7ae9ff;">
+      [SIGNAL TRACE]: /home/cadet/linux_city/sector7<br/>
+      [HOST STATUS]: DEGRADED — EMERGENCY OVERRIDE CODE REQUIRED<br/>
+      [ASSIGNED ENGINEER]: {{ player.username }} ({{ player.rank_title }})
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="goStage('briefing')">Proceed to Mission Briefing →</button>
+</section>
+
+<!-- STAGE 2: MISSION BRIEFING -->
+<section class="stage-panel holo-card" id="stage-briefing">
+  <span class="tag tag-blue">MISSION BRIEFING</span>
+  <h2 class="font-display" style="margin-top:0.65rem;">What Needs To Be Fixed</h2>
+  <p style="font-size:1rem;max-width:820px;">{{ mission.briefing }}</p>
+  <h3 class="font-display" style="font-size:1rem;margin-top:1.25rem;">Required Completion Objectives</h3>
+  <ul style="color:var(--text-muted);line-height:1.9;">
+    {% for obj in mission.objectives %}
+    <li>{{ obj }}</li>
+    {% endfor %}
+  </ul>
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:1.25rem;">
+    <button class="btn btn-outline" onclick="goStage('story')">← Back</button>
+    <button class="btn btn-orange" onclick="goStage('minigame')">Start Mini-Game (+20 XP) →</button>
+  </div>
+</section>
+
+<!-- STAGE 3: MINI-GAME (PHASER 3) -->
+<section class="stage-panel holo-card" id="stage-minigame">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.85rem;">
+    <div>
+      <span class="tag tag-blue">INTERACTIVE PHASER 3 MINI-GAME</span>
+      <h2 class="font-display" style="margin:0.35rem 0 0;font-size:1.3rem;">Neural Command Router</h2>
+    </div>
+    <span class="tag {% if progress.minigame_done %}tag-green{% else %}tag-orange{% endif %}" id="minigame-status-tag">
+      {% if progress.minigame_done %}COMPLETED (+20 XP){% else %}REPAIR ALL 4 NODES{% endif %}
+    </span>
+  </div>
+  <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1rem;">
+    Match each Sector 7 server emergency with the right Linux CLI command to route power back online.
+  </p>
+  <div id="phaser-minigame" style="border:1px solid var(--border-glow);border-radius:12px;overflow:hidden;background:#040816;"></div>
+  <div style="display:flex;justify-content:space-between;margin-top:1.15rem;flex-wrap:wrap;gap:0.75rem;">
+    <button class="btn btn-outline" onclick="goStage('briefing')">← Briefing</button>
+    <button class="btn btn-primary" onclick="goStage('lesson')">Enter Learning Room (+30 XP) →</button>
+  </div>
+</section>
+
+<!-- STAGE 4: LEARNING ROOM -->
+<section class="stage-panel holo-card" id="stage-lesson">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+    <div>
+      <span class="tag tag-blue">LEARNING ROOM</span>
+      <h2 class="font-display" style="margin:0.35rem 0 0;font-size:1.35rem;">{{ lesson.title }}</h2>
+    </div>
+    <div style="display:flex;gap:0.5rem;align-items:center;">
+      <button class="btn btn-outline" id="btn-lang-en" style="padding:0.4rem 0.8rem;font-size:0.8rem;" onclick="switchLang('en')">English</button>
+      <button class="btn btn-outline" id="btn-lang-hi" style="padding:0.4rem 0.8rem;font-size:0.8rem;" onclick="switchLang('hinglish')">Hinglish</button>
+    </div>
+  </div>
+
+  <div id="lesson-en">
+    {% for sec in lesson.english %}
+    <div class="holo-card" style="margin-bottom:0.9rem;background:rgba(6,11,28,0.85);">
+      <h3 class="font-display" style="font-size:1rem;color:var(--electric-blue);margin-top:0;">{{ sec.heading }}</h3>
+      <p style="margin:0;color:var(--text-main);">{{ sec.body }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div id="lesson-hinglish" style="display:none;">
+    {% for sec in lesson.hinglish %}
+    <div class="holo-card" style="margin-bottom:0.9rem;background:rgba(6,11,28,0.85);">
+      <h3 class="font-display" style="font-size:1rem;color:var(--electric-orange);margin-top:0;">{{ sec.heading }}</h3>
+      <p style="margin:0;color:var(--text-main);">{{ sec.body }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="grid-2" style="margin-top:1rem;">
+    <div class="holo-card">
+      <h4 class="font-display" style="margin-top:0;font-size:0.95rem;">Practical Command Examples</h4>
+      {% for ex in lesson.examples %}
+      <div style="margin-bottom:0.55rem;">
+        <code>{{ ex.cmd }}</code> — <span style="color:var(--text-muted);font-size:0.88rem;">{{ ex.desc }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="holo-card">
+      <h4 class="font-display" style="margin-top:0;font-size:0.95rem;">Engineer Field Notes</h4>
+      <ul style="color:var(--text-muted);font-size:0.88rem;padding-left:1.2rem;margin:0;">
+        {% for note in lesson.notes %}
+        <li style="margin-bottom:0.45rem;">{{ note }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;flex-wrap:wrap;gap:0.75rem;">
+    <button class="btn btn-outline" onclick="goStage('minigame')">← Mini-Game</button>
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+      <button class="btn btn-success" id="btn-complete-lesson" onclick="completeLesson()" {% if progress.lesson_done %}disabled{% endif %}>
+        {% if progress.lesson_done %}✓ Lesson Completed (+30 XP){% else %}Mark Lesson Understood (+30 XP){% endif %}
+      </button>
+      <button class="btn btn-primary" onclick="goStage('lab')">Open Practical Lab (+50 XP) →</button>
+    </div>
+  </div>
+</section>
+
+<!-- STAGE 5: PRACTICAL LAB (ISOLATED DOCKER + XTERM.JS) -->
+<section class="stage-panel holo-card" id="stage-lab">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+    <div>
+      <span class="tag tag-green">ISOLATED DOCKER SANDBOX</span>
+      <h2 class="font-display" style="margin:0.35rem 0 0;font-size:1.35rem;">Practical Linux Terminal Lab</h2>
+    </div>
+    <span class="tag tag-locked" id="lab-conn-status">CONTAINER NOT STARTED</span>
+  </div>
+
+  <div class="grid-2" style="align-items:start;">
+    <div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.8rem;">
+        <button class="btn btn-primary" id="btn-start-lab">Launch Lab Container</button>
+        <button class="btn btn-outline" id="btn-reset-lab" disabled>Reset Lab</button>
+        <button class="btn btn-orange" id="btn-verify-lab" disabled>Verify Lab Objectives (+50 XP)</button>
+      </div>
+      <div class="terminal-shell">
+        <div class="terminal-header">
+          <span class="font-mono">xterm.js // cadet@linux-city (non-root · --network=none)</span>
+          <span style="color:#6ee7b7;">Isolated Container</span>
+        </div>
+        <div id="xterm-container"></div>
+      </div>
+      <div style="display:flex;gap:0.5rem;margin-top:0.65rem;">
+        <input class="form-control font-mono" id="lab-cmd-input" placeholder="Command input (e.g. whoami) — press Enter or Run" disabled />
+        <button class="btn btn-primary" id="btn-run-cmd" type="button" disabled>Run</button>
+      </div>
+    </div>
+
+    <div>
+      <h3 class="font-display" style="margin-top:0;font-size:1.05rem;">Lab Task Checklist</h3>
+      {% for t in lab_tasks %}
+      <div class="holo-card" style="margin-bottom:0.75rem;padding:0.95rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+          <strong>Task {{ t.task_order }}: {{ t.title }}</strong>
+          <span class="tag {% if progress.lab_done %}tag-green{% else %}tag-orange{% endif %}" id="lab-task-badge-{{ t.id }}">
+            {% if progress.lab_done %}VERIFIED{% else %}PENDING{% endif %}
+          </span>
+        </div>
+        <p style="color:var(--text-muted);font-size:0.86rem;margin:0 0 0.55rem;">{{ t.instruction }}</p>
+        <button class="btn btn-outline" style="padding:0.3rem 0.65rem;font-size:0.76rem;" onclick="toggleHint('lab-hint-{{ t.id }}')">Show Hint</button>
+        <div id="lab-hint-{{ t.id }}" style="display:none;margin-top:0.5rem;font-size:0.82rem;color:#7ae9ff;">
+          💡 {{ t.hint }}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;margin-top:1.25rem;flex-wrap:wrap;gap:0.75rem;">
+    <button class="btn btn-outline" onclick="goStage('lesson')">← Learning Room</button>
+    <button class="btn btn-primary" onclick="goStage('quiz')">Proceed to Clearance Quiz (+30 XP) →</button>
+  </div>
+</section>
+
+<!-- STAGE 6: QUIZ -->
+<section class="stage-panel holo-card" id="stage-quiz">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+    <div>
+      <span class="tag tag-orange">KNOWLEDGE CHECK</span>
+      <h2 class="font-display" style="margin:0.35rem 0 0;font-size:1.35rem;">{{ quiz.title }}</h2>
+    </div>
+    <span class="tag {% if progress.quiz_done %}tag-green{% else %}tag-blue{% endif %}" id="quiz-status-tag">
+      {% if progress.quiz_done %}PASSED ({{ progress.quiz_score }}%){% else %}PASSING SCORE: {{ quiz.passing_score }}%{% endif %}
+    </span>
+  </div>
+
+  <form id="quiz-form">
+    {% for q in questions %}
+    <div class="holo-card" style="margin-bottom:1rem;background:rgba(6,11,28,0.85);" id="q-card-{{ q.id }}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">
+        <div style="font-weight:600;margin-bottom:0.65rem;">Q{{ q.question_order }}. {{ q.question_text }}</div>
+        <button type="button" class="btn btn-outline" style="padding:0.25rem 0.6rem;font-size:0.74rem;" onclick="toggleHint('q-hint-{{ q.id }}')">Hint</button>
+      </div>
+      <div id="q-hint-{{ q.id }}" style="display:none;margin-bottom:0.6rem;font-size:0.82rem;color:#ffab5e;">💡 {{ q.hint }}</div>
+      <div style="display:flex;flex-direction:column;gap:0.45rem;">
+        {% for opt in q.options %}
+        <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;padding:0.45rem 0.6rem;border-radius:8px;background:rgba(255,255,255,0.03);">
+          <input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}" required />
+          <span class="font-mono" style="font-size:0.9rem;">{{ opt }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div id="q-feedback-{{ q.id }}" style="margin-top:0.6rem;font-size:0.85rem;display:none;"></div>
+    </div>
+    {% endfor %}
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+      <button type="button" class="btn btn-outline" onclick="goStage('lab')">← Practical Lab</button>
+      <button type="submit" class="btn btn-orange">Submit Security Clearance Quiz</button>
+    </div>
+  </form>
+</section>
+
+<!-- STAGE 7: MISSION COMPLETION -->
+<section class="stage-panel holo-card" id="stage-complete">
+  <div id="complete-locked" style="{% if progress.status == 'completed' %}display:none;{% endif %}">
+    <span class="tag tag-locked">CLEARANCE INCOMPLETE</span>
+    <h2 class="font-display" style="margin-top:0.65rem;">Complete All 4 Required Objectives First</h2>
+    <p style="color:var(--text-muted);">
+      Mission 01 cannot be completed just by clicking next. Verify each objective below:
+    </p>
+    <ul style="line-height:2;">
+      <li id="chk-minigame">Mini-Game (Neural Command Router): <strong>{% if progress.minigame_done %}DONE ✓{% else %}Pending{% endif %}</strong></li>
+      <li id="chk-lesson">Learning Room (Linux Basics): <strong>{% if progress.lesson_done %}DONE ✓{% else %}Pending{% endif %}</strong></li>
+      <li id="chk-lab">Practical Lab (Docker Container): <strong>{% if progress.lab_done %}DONE ✓{% else %}Pending{% endif %}</strong></li>
+      <li id="chk-quiz">Security Clearance Quiz: <strong>{% if progress.quiz_done %}DONE ✓{% else %}Pending{% endif %}</strong></li>
+    </ul>
+  </div>
+
+  <div id="complete-unlocked" style="{% if progress.status != 'completed' %}display:none;{% endif %}text-align:center;padding:1.5rem 0.5rem;">
+    <span class="tag tag-green">SECTOR SAVED // MISSION ACCOMPLISHED</span>
+    <h2 class="font-display" style="font-size:2rem;margin:0.75rem 0;color:var(--electric-blue);">
+      MISSION 0{{ mission.mission_number }} COMPLETED!
+    </h2>
+    <p style="color:var(--text-muted);max-width:600px;margin:0 auto 1.25rem;">
+      {{ mission.title }} objectives verified! You earned 130 XP across stages{% if mission.is_boss %} + 150 Boss Bonus XP{% endif %},
+      +{{ mission.coin_reward }} Mission Bonus Coins, and unlocked the next mission in your progression path.
+    </p>
+    <div style="display:flex;justify-content:center;gap:0.85rem;flex-wrap:wrap;">
+      <a href="{{ url_for('pages.worlds_page') }}" class="btn btn-primary">Next Mission on World Map →</a>
+      <a href="{{ url_for('pages.dashboard') }}" class="btn btn-outline">Command Center</a>
+      <a href="{{ url_for('pages.achievements_page') }}" class="btn btn-orange">View Badge Vault</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/minigame_m1.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lab_terminal.js') }}"></script>
+<script>
+const MISSION_ID = {{ mission.id }};
+const MINIGAME_CONFIG = {{ minigame_config | tojson }};
+const state = {
+  minigame_done: {{ 'true' if progress.minigame_done else 'false' }},
+  lesson_done: {{ 'true' if progress.lesson_done else 'false' }},
+  lab_done: {{ 'true' if progress.lab_done else 'false' }},
+  quiz_done: {{ 'true' if progress.quiz_done else 'false' }},
+  completed: {{ 'true' if progress.status == 'completed' else 'false' }},
+};
+
+function syncChecklistUI() {
+  document.getElementById("chk-minigame").innerHTML = `Mini-Game (Neural Command Router): <strong>${state.minigame_done ? "DONE ✓" : "Pending"}</strong>`;
+  document.getElementById("chk-lesson").innerHTML = `Learning Room (Linux Basics): <strong>${state.lesson_done ? "DONE ✓" : "Pending"}</strong>`;
+  document.getElementById("chk-lab").innerHTML = `Practical Lab (Docker Container): <strong>${state.lab_done ? "DONE ✓" : "Pending"}</strong>`;
+  document.getElementById("chk-quiz").innerHTML = `Security Clearance Quiz: <strong>${state.quiz_done ? "DONE ✓" : "Pending"}</strong>`;
+
+  if (state.minigame_done) {
+    document.getElementById("pill-minigame").classList.add("done");
+    document.getElementById("mark-minigame").textContent = "✓";
+  }
+  if (state.lesson_done) {
+    document.getElementById("pill-lesson").classList.add("done");
+    document.getElementById("mark-lesson").textContent = "✓";
+  }
+  if (state.lab_done) {
+    document.getElementById("pill-lab").classList.add("done");
+    document.getElementById("mark-lab").textContent = "✓";
+  }
+  if (state.quiz_done) {
+    document.getElementById("pill-quiz").classList.add("done");
+    document.getElementById("mark-quiz").textContent = "✓";
+  }
+  if (state.completed) {
+    document.getElementById("pill-complete").classList.add("done");
+    document.getElementById("mark-complete").textContent = "🏆";
+    document.getElementById("complete-locked").style.display = "none";
+    document.getElementById("complete-unlocked").style.display = "block";
+  }
+}
+
+function goStage(stage) {
+  document.querySelectorAll(".stage-panel").forEach((el) => el.classList.remove("active"));
+  document.querySelectorAll(".step-pill").forEach((el) => el.classList.remove("active"));
+
+  const panel = document.getElementById(`stage-${stage}`) || document.getElementById("stage-story");
+  panel.classList.add("active");
+  const pill = document.querySelector(`.step-pill[data-stage="${stage}"]`);
+  if (pill) pill.classList.add("active");
+
+  if (stage === "minigame") {
+    window.initMissionMiniGame(MISSION_ID, MINIGAME_CONFIG, state.minigame_done, (data) => {
+      state.minigame_done = true;
+      if (data.mission_completed) state.completed = true;
+      document.getElementById("minigame-status-tag").textContent = "COMPLETED (+20 XP)";
+      document.getElementById("minigame-status-tag").className = "tag tag-green";
+      syncChecklistUI();
+    });
+  } else if (stage === "lab") {
+    window.initLabTerminal(MISSION_ID, (data) => {
+      state.lab_done = true;
+      if (data.mission_completed) state.completed = true;
+      syncChecklistUI();
+    });
+  }
+}
+
+document.querySelectorAll(".step-pill").forEach((btn) => {
+  btn.addEventListener("click", () => goStage(btn.dataset.stage));
+});
+
+function toggleHint(id) {
+  const el = document.getElementById(id);
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+async function switchLang(lang) {
+  document.getElementById("lesson-en").style.display = lang === "en" ? "block" : "none";
+  document.getElementById("lesson-hinglish").style.display = lang === "hinglish" ? "block" : "none";
+  try {
+    await window.CloudLab.postJSON("/api/profile/lang", { lang });
+  } catch (_) {}
+}
+
+async function completeLesson() {
+  const btn = document.getElementById("btn-complete-lesson");
+  btn.disabled = true;
+  try {
+    const res = await window.CloudLab.postJSON(`/api/mission/${MISSION_ID}/lesson/complete`, { acknowledged: true });
+    state.lesson_done = true;
+    if (res.mission_completed) state.completed = true;
+    window.CloudLab.updateHud(res.player);
+    btn.textContent = "✓ Lesson Completed (+30 XP)";
+    window.CloudLab.toast("Learning Room complete! +30 XP & +20 Coins awarded.", "success");
+    window.CloudLab.showAchievementToasts(res.unlocked_achievements);
+    syncChecklistUI();
+  } catch (err) {
+    btn.disabled = false;
+    window.CloudLab.toast(err.message, "error");
+  }
+}
+
+document.getElementById("quiz-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const answers = {};
+  {% for q in questions %}
+  const checked_{{ q.id }} = document.querySelector('input[name="q_{{ q.id }}"]:checked');
+  if (checked_{{ q.id }}) answers["{{ q.id }}"] = parseInt(checked_{{ q.id }}.value, 10);
+  {% endfor %}
+
+  try {
+    const res = await window.CloudLab.postJSON(`/api/mission/${MISSION_ID}/quiz/submit`, { answers });
+    res.feedback.forEach((f) => {
+      const fb = document.getElementById(`q-feedback-${f.question_id}`);
+      fb.style.display = "block";
+      fb.style.color = f.correct ? "#6ee7b7" : "#fca5a5";
+      fb.textContent = (f.correct ? "✓ Correct! " : "✕ Incorrect. ") + f.explanation;
+    });
+
+    window.CloudLab.updateHud(res.player);
+    if (res.passed) {
+      state.quiz_done = true;
+      if (res.mission_completed) state.completed = true;
+      document.getElementById("quiz-status-tag").textContent = `PASSED (${res.score}%)`;
+      document.getElementById("quiz-status-tag").className = "tag tag-green";
+      window.CloudLab.toast(`Quiz Passed (${res.score}%)! +30 XP & +25 Coins!`, "success");
+      window.CloudLab.showAchievementToasts(res.unlocked_achievements);
+      syncChecklistUI();
+      if (res.mission_completed) {
+        setTimeout(() => goStage("complete"), 900);
+      }
+    } else {
+      window.CloudLab.toast(`Score: ${res.score}% (Need ${res.passing_score}%). Review explanations and retry!`, "orange");
+    }
+  } catch (err) {
+    window.CloudLab.toast(err.message, "error");
+  }
+});
+
+// Initialize preferred language & starting stage
+switchLang("{{ player.preferred_lang }}");
+goStage("{{ initial_stage }}");
+</script>
+{% endblock %}

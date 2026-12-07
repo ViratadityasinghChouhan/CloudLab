@@ -1,0 +1,198 @@
+---
+- name: Configure CloudLab EC2 Application Servers
+  hosts: cloudlab_app
+  become: true
+  vars:
+    app_dir: /opt/cloudlab
+    src_dir: "{{ playbook_dir }}/../../../"
+    cloudlab_secret_key: "{{ lookup('ansible.builtin.env', 'CLOUDLAB_SECRET_KEY') }}"
+
+  tasks:
+    - name: Require a strong CloudLab session key from the environment
+      ansible.builtin.assert:
+        that:
+          - cloudlab_secret_key | length >= 64
+        fail_msg: Set CLOUDLAB_SECRET_KEY to a random secret of at least 64 characters.
+
+    - name: Install system prerequisites (Python3, Docker, rsync)
+      ansible.builtin.apt:
+        name:
+          - python3
+          - python3-venv
+          - python3-pip
+          - docker.io
+          - rsync
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker daemon is running and enabled
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+        
+
+    - name: Add ubuntu user to docker group for isolated student labs
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: true
+
+    - name: Create CloudLab application directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+
+    - name: Sync CloudLab source files to EC2
+      ansible.posix.synchronize:
+        src: "{{ src_dir }}"
+        dest: "{{ app_dir }}/"
+        rsync_opts:
+          - "--exclude=.venv"
+          - "--exclude=cloudlab.db"
+          - "--exclude=__pycache__"
+          - "--exclude=cloudlab-aws-infra"
+          - "--exclude=.git"
+      become: false
+
+    - name: Install Python dependencies and Gunicorn inside virtualenv
+      ansible.builtin.pip:
+        requirements: "{{ app_dir }}/requirements.txt"
+        virtualenv: "{{ app_dir }}/.venv"
+        virtualenv_command: python3 -m venv
+      become: false
+
+    - name: Ensure Gunicorn is installed in virtualenv
+      ansible.builtin.pip:
+        name: gunicorn
+        virtualenv: "{{ app_dir }}/.venv"
+      become: false
+
+    - name: Build isolated CloudLab student Linux lab Docker image
+      ansible.builtin.command:
+        cmd: docker build -t cloudlab-linux-lab:latest {{ app_dir }}/docker/linux-lab
+      register: docker_build
+      changed_when: "'Successfully tagged' in docker_build.stdout or 'naming to' in docker_build.stderr"
+
+    - name: Install CloudLab Nagios local health check plugin
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../nagios/check_cloudlab_labs.sh"
+        dest: /usr/local/bin/check_cloudlab_labs.sh
+        mode: "0755"
+
+    - name: Install CloudLab systemd unit
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/cloudlab.service.j2"
+        dest: /etc/systemd/system/cloudlab.service
+        mode: "0600"
+      no_log: true
+      notify: Restart CloudLab
+
+    - name: Ensure CloudLab service is enabled and started
+      ansible.builtin.systemd:
+        name: cloudlab
+        enabled: true
+        state: started
+        daemon_reload: true
+      no_log: true
+
+  handlers:
+    - name: Restart CloudLab
+      ansible.builtin.systemd:
+        name: cloudlab
+        state: restarted
+        daemon_reload: true
+
+
+- name: Configure Nagios Monitoring EC2 Server
+  hosts: nagios
+  become: true
+  vars:
+    nagios_conf_dir: /opt/nagios/conf.d
+    nagiosadmin_password: "{{ lookup('ansible.builtin.env', 'CLOUDLAB_NAGIOS_ADMIN_PASSWORD') }}"
+
+  tasks:
+    - name: Require a strong Nagios dashboard password from the environment
+      ansible.builtin.assert:
+        that:
+          - nagiosadmin_password | length >= 32
+        fail_msg: Set CLOUDLAB_NAGIOS_ADMIN_PASSWORD to a random secret of at least 32 characters.
+
+    - name: Create 1GB swapfile on Nagios node for stability and swap health check
+      ansible.builtin.shell: |
+        if [ ! -f /swapfile ]; then
+          fallocate -l 1G /swapfile
+          chmod 600 /swapfile
+          mkswap /swapfile
+          swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+        fi
+      args:
+        creates: /swapfile
+
+    - name: Install Docker on Nagios EC2 node
+      ansible.builtin.apt:
+        name:
+          - docker.io
+        state: present
+        update_cache: true
+
+    - name: Start Docker service
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create Nagios configuration directory
+      ansible.builtin.file:
+        path: "{{ nagios_conf_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Render Nagios host & service checks for all CloudLab EC2 nodes
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/nagios_cloudlab.cfg.j2"
+        dest: "{{ nagios_conf_dir }}/cloudlab.cfg"
+        mode: "0644"
+      notify: Restart Nagios Container
+
+    - name: Remove previous Nagios container so the configured password is applied
+      ansible.builtin.command:
+        cmd: docker rm -f cloudlab-nagios
+      register: nagios_remove
+      failed_when: nagios_remove.rc != 0 and 'No such container' not in nagios_remove.stderr
+      changed_when: nagios_remove.rc == 0
+
+    - name: Run Nagios Core container monitoring CloudLab EC2 instances
+      ansible.builtin.command:
+        cmd: >
+          docker run -d --name cloudlab-nagios --restart unless-stopped
+          -p 8080:80
+          -v {{ nagios_conf_dir }}/cloudlab.cfg:/opt/nagios/etc/objects/cloudlab.cfg:ro
+          -e NAGIOSADMIN_USER=nagiosadmin
+          -e NAGIOSADMIN_PASS={{ nagiosadmin_password }}
+          jasonrivers/nagios:latest
+      register: nagios_run
+      failed_when: nagios_run.rc != 0
+      changed_when: nagios_run.rc == 0
+      no_log: true
+
+    - name: Ensure Nagios includes custom cloudlab.cfg and passes auth for localhost HTTP check
+      ansible.builtin.shell: |
+        docker exec cloudlab-nagios sh -c "
+          grep -q 'cloudlab.cfg' /opt/nagios/etc/nagios.cfg || echo 'cfg_file=/opt/nagios/etc/objects/cloudlab.cfg' >> /opt/nagios/etc/nagios.cfg
+          grep -q 'USER9=' /opt/nagios/etc/resource.cfg || echo '\$USER9\$=nagiosadmin:{{ nagiosadmin_password }}' >> /opt/nagios/etc/resource.cfg
+          sed -i 's/check_command[[:space:]]*check_http.*/check_command check_http!-a \$USER9\$/' /opt/nagios/etc/objects/localhost.cfg
+        "
+      register: cfg_wire
+      changed_when: true
+      no_log: true
+      notify: Restart Nagios Container
+
+  handlers:
+    - name: Restart Nagios Container
+      ansible.builtin.command:
+        cmd: docker restart cloudlab-nagios

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Enlist – CloudLab{% endblock %}
+{% block content %}
+<div style="max-width:480px;margin:2rem auto;">
+  <div class="holo-card">
+    <span class="tag tag-blue">NEW RECRUIT ENLISTMENT</span>
+    <h1 class="font-display" style="font-size:1.6rem;margin:0.65rem 0 0.35rem;">Create Engineer Profile</h1>
+    <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1.25rem;">
+      Receive 50 starter Coins and immediate clearance for World 1: Linux City.
+    </p>
+    <form id="register-form">
+      <div class="form-group">
+        <label class="form-label" for="reg-username">Engineer Callsign (Username)</label>
+        <input class="form-control" id="reg-username" name="username" placeholder="e.g. CyberCadet01" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-email">Email Address</label>
+        <input class="form-control" id="reg-email" type="email" name="email" placeholder="cadet@cloudlab.dev" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-password">Access Key (min 6 chars)</label>
+        <input class="form-control" id="reg-password" type="password" name="password" placeholder="••••••" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-avatar">Select Exo-Suit Avatar</label>
+        <select class="form-control" id="reg-avatar" name="avatar">
+          <option value="cyber-sentinel">Cyber Sentinel (CS)</option>
+          <option value="neural-hacker">Neural Hacker (NH)</option>
+          <option value="cloud-architect">Cloud Architect (CA)</option>
+          <option value="ops-ranger">Ops Ranger (OR)</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Initialize Profile &amp; Launch</button>
+    </form>
+    <p style="margin-top:1rem;font-size:0.86rem;color:var(--text-muted);text-align:center;">
+      Already enlisted? <a href="{{ url_for('pages.login_page') }}">Login to Command Center</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("register-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    username: document.getElementById("reg-username").value,
+    email: document.getElementById("reg-email").value,
+    password: document.getElementById("reg-password").value,
+    avatar: document.getElementById("reg-avatar").value,
+  };
+  try {
+    const res = await window.CloudLab.postJSON("/api/auth/register", payload);
+    window.location.href = res.redirect;
+  } catch (err) {
+    window.CloudLab.toast(err.message, "error");
+  }
+});
+</script>
+{% endblock %}

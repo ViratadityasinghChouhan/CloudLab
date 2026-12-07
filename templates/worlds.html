@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}World Selection Map – CloudLab{% endblock %}
+{% block content %}
+<div style="margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+  <div>
+    <span class="tag tag-blue">TACTICAL SECTOR MAP</span>
+    <h1 class="font-display" style="margin:0.4rem 0 0;font-size:1.75rem;">CloudLab Digital Worlds</h1>
+  </div>
+  <a href="{{ url_for('pages.dashboard') }}" class="btn btn-outline">← Back to Command Center</a>
+</div>
+
+{% for w in worlds %}
+<section id="world-{{ w.slug }}" class="holo-card {% if not (w.is_unlocked and w.is_implemented) %}locked{% endif %}" style="margin-bottom:1.5rem;border-left:4px solid {{ w.theme_color }};">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;">
+    <div>
+      <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+        <span class="tag {% if w.is_unlocked and w.is_implemented %}tag-green{% else %}tag-locked{% endif %}">
+          {% if w.is_unlocked and w.is_implemented %}OPERATIONAL{% else %}LOCKED SECTOR{% endif %}
+        </span>
+        <span class="tag tag-blue">{{ w.difficulty }}</span>
+      </div>
+      <h2 class="font-display" style="margin:0.55rem 0 0.25rem;">World {{ w.order_index }}: {{ w.name }}</h2>
+      <p style="color:var(--text-muted);max-width:760px;margin:0 0 1rem;">{{ w.story }}</p>
+    </div>
+    <div class="font-mono" style="font-size:0.9rem;color:var(--electric-blue);">
+      Progress: {{ w.completed_count }} / {{ w.total_count }}
+    </div>
+  </div>
+
+  <div class="grid-4">
+    {% for m in w.missions %}
+    <div class="holo-card {% if m.can_launch %}interactive{% else %}locked{% endif %}" style="padding:1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+        <span class="font-mono" style="font-size:0.78rem;color:var(--electric-orange);">
+          {% if m.is_boss %}BOSS BATTLE{% else %}MISSION 0{{ m.mission_number }}{% endif %}
+        </span>
+        {% if m.progress_status == 'completed' %}
+          <span class="tag tag-green">DONE</span>
+        {% elif m.can_launch %}
+          <span class="tag tag-blue">UNLOCKED</span>
+        {% else %}
+          <span class="tag tag-locked">LOCKED</span>
+        {% endif %}
+      </div>
+      <h4 class="font-display" style="margin:0.25rem 0;font-size:0.98rem;">{{ m.title }}</h4>
+      <p style="color:var(--text-muted);font-size:0.8rem;margin:0 0 0.8rem;">{{ m.subtitle }}</p>
+      {% if m.can_launch %}
+        <a href="{{ url_for('pages.mission_page', mission_id=m.id) }}" class="btn btn-primary" style="width:100%;padding:0.45rem;font-size:0.82rem;">
+          {% if m.progress_status == 'completed' %}Replay Mission{% else %}Launch Mission{% endif %}
+        </a>
+      {% else %}
+        <button class="btn btn-outline" disabled style="width:100%;padding:0.45rem;font-size:0.82rem;">
+          {% if not w.is_unlocked %}Complete {{ w.required_missions_to_unlock }} Missions{% else %}Complete M0{{ m.mission_number - 1 }} First{% endif %}
+        </button>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

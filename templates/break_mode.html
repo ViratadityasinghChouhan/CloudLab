@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Break Something Mode – CloudLab{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+  <div>
+    <span class="tag tag-orange">CHAOS SANDBOX // BREAK &amp; RESTORE</span>
+    <h1 class="font-display" style="margin:0.4rem 0 0;font-size:1.7rem;">Break Something Mode</h1>
+  </div>
+  <a href="{{ url_for('pages.dashboard') }}" class="btn btn-outline">← Command Center</a>
+</div>
+
+<div class="grid-4" style="margin-bottom:1.5rem;">
+  {% for s in scenarios %}
+  <div class="holo-card interactive" style="cursor:pointer;" onclick="selectScenario({{ loop.index0 }})">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+      <span class="tag tag-blue">{{ s.category }}</span>
+      <span class="tag {% if s.completed %}tag-green{% else %}tag-orange{% endif %}" id="sc-badge-{{ s.id }}">
+        {% if s.completed %}FIXED{% else %}+{{ s.xp_reward }} XP{% endif %}
+      </span>
+    </div>
+    <h3 class="font-display" style="font-size:1rem;margin:0.35rem 0;">{{ s.title }}</h3>
+    <p style="color:var(--text-muted);font-size:0.82rem;margin:0;">{{ s.description }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grid-2" style="align-items:start;">
+  <div class="holo-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <h2 class="font-display" id="sc-title" style="margin:0;font-size:1.2rem;">Select a Scenario</h2>
+      <span class="tag tag-locked" id="break-conn-status">SANDBOX OFFLINE</span>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.8rem;">
+      <button class="btn btn-primary" id="btn-break-start">Launch Chaos Container</button>
+      <button class="btn btn-outline" id="btn-break-reset" disabled>Reset Sandbox</button>
+    </div>
+    <div class="terminal-shell">
+      <div class="terminal-header">
+        <span class="font-mono">xterm.js // break-lab sandbox (--network=none)</span>
+        <span style="color:#ffab5e;">Safe Chaos Mode</span>
+      </div>
+      <div id="break-xterm"></div>
+    </div>
+    <div style="display:flex;gap:0.5rem;margin-top:0.65rem;">
+      <input class="form-control font-mono" id="break-cmd-input" placeholder="Command input — press Enter or Run" disabled />
+      <button class="btn btn-primary" id="btn-break-run" type="button" disabled>Run</button>
+    </div>
+  </div>
+
+  <div class="holo-card">
+    <h3 class="font-display" style="margin-top:0;font-size:1.1rem;">2-Step Chaos Protocol</h3>
+
+    <div class="holo-card" style="background:rgba(6,11,28,0.85);margin-bottom:1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+        <strong style="color:var(--electric-orange);">Step 1: Break the System</strong>
+        <span class="tag tag-orange" id="step-break-tag">PENDING</span>
+      </div>
+      <p id="sc-break-inst" style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0.75rem;"></p>
+      <button class="btn btn-orange" id="btn-verify-break" disabled>Verify System Broken</button>
+    </div>
+
+    <div class="holo-card" style="background:rgba(6,11,28,0.85);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+        <strong style="color:#6ee7b7;">Step 2: Troubleshoot &amp; Restore</strong>
+        <span class="tag tag-locked" id="step-fix-tag">PENDING</span>
+      </div>
+      <p id="sc-fix-inst" style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0.75rem;"></p>
+      <button class="btn btn-success" id="btn-verify-fix" disabled>Verify System Restored</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SCENARIOS = {{ scenarios | tojson }};
+let activeScenario = SCENARIOS[0];
+let sessionToken = null;
+let cwd = "/home/cadet";
+let inputBuffer = "";
+let busy = false;
+
+const term = new Terminal({
+  cursorBlink: true,
+  fontFamily: "'JetBrains Mono', monospace",
+  fontSize: 13.5,
+  rows: 17,
+  theme: { background: "#02040a", foreground: "#e6f1ff", cursor: "#ff7a00" },
+});
+term.open(document.getElementById("break-xterm"));
+
+function writePrompt() {
+  term.write(`\r\n\x1b[33mcadet@chaos-lab\x1b[0m:\x1b[36m${cwd}\x1b[0m$ `);
+}
+
+function selectScenario(idx) {
+  activeScenario = SCENARIOS[idx];
+  document.getElementById("sc-title").textContent = activeScenario.title;
+  document.getElementById("sc-break-inst").textContent = activeScenario.break_instruction;
+  document.getElementById("sc-fix-inst").textContent = activeScenario.fix_instruction;
+  document.getElementById("step-break-tag").textContent = "PENDING";
+  document.getElementById("step-break-tag").className = "tag tag-orange";
+  document.getElementById("step-fix-tag").textContent = activeScenario.completed ? "FIXED" : "PENDING";
+  document.getElementById("step-fix-tag").className = `tag ${activeScenario.completed ? "tag-green" : "tag-locked"}`;
+  sessionToken = null;
+  document.getElementById("break-conn-status").textContent = "CLICK LAUNCH";
+  document.getElementById("break-conn-status").className = "tag tag-locked";
+  document.getElementById("btn-verify-break").disabled = true;
+  document.getElementById("btn-verify-fix").disabled = true;
+  document.getElementById("btn-break-reset").disabled = true;
+  term.clear();
+  term.writeln(`\x1b[33mSelected:\x1b[0m ${activeScenario.title} — click 'Launch Chaos Container' to begin.`);
+}
+
+async function bootBreakLab(endpoint) {
+  if (!activeScenario) return;
+  busy = true;
+  document.getElementById("break-conn-status").textContent = "LAUNCHING...";
+  try {
+    const res = await window.CloudLab.postJSON(endpoint, { scenario_id: activeScenario.id });
+    sessionToken = res.session_token;
+    cwd = "/home/cadet";
+    document.getElementById("break-conn-status").textContent = `ACTIVE (${res.container_name})`;
+    document.getElementById("break-conn-status").className = "tag tag-green";
+    document.getElementById("btn-verify-break").disabled = false;
+    document.getElementById("btn-verify-fix").disabled = false;
+    document.getElementById("btn-break-reset").disabled = false;
+    document.getElementById("break-cmd-input").disabled = false;
+    document.getElementById("btn-break-run").disabled = false;
+    term.writeln(`\r\n\x1b[32m[SANDBOX READY]\x1b[0m Follow Step 1 to break the system, then Step 2 to fix it!`);
+    writePrompt();
+    term.focus();
+  } catch (err) {
+    document.getElementById("break-conn-status").textContent = "OFFLINE";
+    window.CloudLab.toast(err.message, "error");
+  } finally {
+    busy = false;
+  }
+}
+
+async function execBreakCmd(cmd) {
+  if (!sessionToken) return;
+  busy = true;
+  try {
+    const res = await window.CloudLab.postJSON("/api/lab/exec", {
+      session_token: sessionToken,
+      command: cmd,
+      cwd,
+    });
+    if (res.cwd) cwd = res.cwd;
+    if (res.stdout) res.stdout.split("\n").forEach((l) => term.writeln(`\r\n${l}`));
+    if (res.stderr) res.stderr.split("\n").forEach((l) => term.writeln(`\r\n\x1b[31m${l}\x1b[0m`));
+  } catch (err) {
+    term.writeln(`\r\n\x1b[31m${err.message}\x1b[0m`);
+  } finally {
+    busy = false;
+    writePrompt();
+  }
+}
+
+term.onData((data) => {
+  if (busy || !sessionToken) return;
+  if (data === "\r") {
+    const cmd = inputBuffer.trim();
+    inputBuffer = "";
+    if (cmd === "clear") { term.clear(); writePrompt(); return; }
+    if (cmd) execBreakCmd(cmd);
+    else writePrompt();
+  } else if (data === "\u007F") {
+    if (inputBuffer.length > 0) { inputBuffer = inputBuffer.slice(0, -1); term.write("\b \b"); }
+  } else {
+    const clean = data.replace(/[\r\n]+/g, "");
+    if (clean.length > 0) { inputBuffer += clean; term.write(clean); }
+  }
+});
+
+function runBreakInputBar() {
+  const inp = document.getElementById("break-cmd-input");
+  if (!inp || busy || !sessionToken) return;
+  const cmd = inp.value.trim();
+  if (!cmd) return;
+  inp.value = "";
+  if (cmd === "clear") { term.clear(); writePrompt(); return; }
+  term.write(cmd);
+  execBreakCmd(cmd);
+}
+document.getElementById("btn-break-run").addEventListener("click", runBreakInputBar);
+document.getElementById("break-cmd-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); runBreakInputBar(); }
+});
+
+async function verifyPhase(phase) {
+  if (!sessionToken) return;
+  try {
+    const res = await window.CloudLab.postJSON("/api/break/verify", {
+      scenario_id: activeScenario.id,
+      session_token: sessionToken,
+      phase,
+    });
+    window.CloudLab.updateHud(res.player);
+    if (res.passed) {
+      if (window.CloudSound) window.CloudSound.success();
+      if (phase === "break") {
+        document.getElementById("step-break-tag").textContent = "BROKEN ✓";
+        document.getElementById("step-break-tag").className = "tag tag-orange";
+        window.CloudLab.toast("Outage confirmed! Now troubleshoot and restore the system.", "info");
+      } else {
+        document.getElementById("step-fix-tag").textContent = "RESTORED ✓";
+        document.getElementById("step-fix-tag").className = "tag tag-green";
+        document.getElementById(`sc-badge-${activeScenario.id}`).textContent = "FIXED";
+        document.getElementById(`sc-badge-${activeScenario.id}`).className = "tag tag-green";
+        activeScenario.completed = 1;
+        window.CloudLab.toast("System restored! Rewards credited.", "success");
+        window.CloudLab.showAchievementToasts(res.unlocked_achievements);
+      }
+    } else {
+      if (window.CloudSound) window.CloudSound.error();
+      window.CloudLab.toast(`Condition not met yet for ${phase} step.`, "error");
+    }
+  } catch (err) {
+    window.CloudLab.toast(err.message, "error");
+  }
+}
+
+document.getElementById("btn-break-start").addEventListener("click", () => bootBreakLab("/api/break/start"));
+document.getElementById("btn-break-reset").addEventListener("click", () => bootBreakLab("/api/break/reset"));
+document.getElementById("btn-verify-break").addEventListener("click", () => verifyPhase("break"));
+document.getElementById("btn-verify-fix").addEventListener("click", () => verifyPhase("fix"));
+
+if (SCENARIOS.length > 0) selectScenario(0);
+</script>
+{% endblock %}
